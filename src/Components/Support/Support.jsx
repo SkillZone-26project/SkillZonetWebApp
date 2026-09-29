@@ -6,7 +6,7 @@ import Footer from "../../Components/Footer/Footer"
 
 function Support() {
   return (
-    <div className="flex flex-col min-h-screen pt-[85px]">
+    <div className="flex flex-col min-h-screen pt-[85px] mt-[20px]">
       <Nav />
       <SupportHero />
       <SupportContacts />

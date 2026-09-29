@@ -25,10 +25,10 @@ const percent = Math.round((step / TOTAL_STEPS) * 100);
         <div className="text-center mb-6">
           <div className="flex items-center justify-center">
             <img
-              src="https://res.cloudinary.com/dqtyrjpeh/image/upload/v1770385830/LogoBlack_itldr3.png"
-              alt="SkillZonet Logo"
-              className="w-32 h-auto"
-            />
+            src="https://res.cloudinary.com/dqtyrjpeh/image/upload/v1774017217/SkillZonet_Logo_2_erxxta.png"
+            alt="SkillZonet Logo"
+            className="w-[70px] h-[75px]"
+          />
           </div>
           <h1 className="my-2 text-textColor font-inter font-bold text-[30px] leading-[36px] tracking-[0.4px] text-center">
             Create Your Account
@@ -63,7 +63,7 @@ const percent = Math.round((step / TOTAL_STEPS) * 100);
         {/* Footer */}
         <div className="text-xs text-center text-textGray">
         <p className="mt-3">
-          Already have an Account? <Link to="/login" className="text-black font-semibold">
+          Already have an Account? <Link to="/user-login" className="text-black font-semibold">
   Sign in
 </Link>
         </p>

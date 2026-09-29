@@ -1,190 +1,368 @@
 import { useForm } from "react-hook-form";
-import { Mail, Phone, Lock, User, ArrowLeft, ArrowRight } from "lucide-react";
-import { useNavigate, useOutletContext } from "react-router-dom"; // 1. Import these hooks
+import {
+  Mail,
+  Phone,
+  Lock,
+  User,
+  ArrowLeft,
+  ArrowRight,
+} from "lucide-react";
+
+import {
+  useNavigate,
+  useOutletContext,
+} from "react-router-dom";
 
 function PersonalInformation() {
+
   const navigate = useNavigate();
-  // 2. Get the state and setter from the Parent (ArtisanOnboarding)
-  const { formValues, setFormValues } = useOutletContext();
+
+  const {
+    formValues,
+    setFormValues,
+  } = useOutletContext();
 
   const {
     register,
     handleSubmit,
-    formState: { errors, isValid },
+    formState: {
+      errors,
+      isValid,
+    },
   } = useForm({
     defaultValues: formValues,
-    mode: "onChange", // important
+    mode: "onChange",
   });
 
-  
   const onSubmit = (data) => {
-    // 4. Update the global state with this step's data
-    setFormValues((prev) => ({ ...prev, ...data }));
-    
-    // 5. Navigate to the next URL in your stepMap
-    navigate("/artisan-onboarding/professional-details");
+
+  const role =
+    localStorage.getItem("userRole");
+
+  const updatedData = {
+
+    // ✅ KEEP OLD VALUES
+    ...formValues,
+
+    // ✅ KEEP FORM FIELDS TOO
+    firstName: data.firstName,
+    lastName: data.lastName,
+
+    // ✅ BACKEND FIELD
+    fullName:
+      `${data.firstName} ${data.lastName}`.trim(),
+
+    age: Number(data.age),
+
+    sex: data.sex,
+
+    email: data.email,
+
+    phone: data.phone,
+
+    password: data.password,
+
+    role,
   };
-  
+
+  console.log("=================================");
+  console.log("✅ PERSONAL INFORMATION SAVED");
+  console.log(updatedData);
+  console.log("=================================");
+
+  setFormValues(updatedData);
+
+  navigate(
+    "/artisan-onboarding/professional-details"
+  );
+};
+
   return (
     <div>
+
       {/* Icon & Header */}
       <div className="flex justify-center mb-4">
+
         <div className="bg-bgActive p-3 rounded-full text-thisMonth">
+
           <User className="w-[32px] h-[32px]" />
+
         </div>
+
       </div>
-      <h2 className="text-textColor font-semibold text-[24px] leading-[32px] tracking-[0.07px] text-center">
+
+      <h2 className="text-textColor font-semibold text-[24px] text-center">
         Personal Information
       </h2>
-      <p className="text-textGray mb-8 font-normal text-[16px] leading-[24px] tracking-[-0.31px] text-center">
+
+      <p className="text-textGray mb-8 text-center">
         Let's start with your basic details
       </p>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-5 text-left">
+      <form
+        onSubmit={handleSubmit(onSubmit)}
+        className="space-y-5 text-left"
+      >
+
         {/* First & Last Name */}
         <div className="grid grid-cols-2 gap-4">
-          <div className="space-y-1">
-            <label className="text-sm font-semibold">First Name *</label>
+
+          <div>
+
+            <label className="text-sm font-semibold">
+              First Name *
+            </label>
+
             <input
-              {...register("firstName", {
-                required: "First name is required",
-              })}
+              {...register(
+                "firstName",
+                {
+                  required:
+                    "First name is required",
+                }
+              )}
               placeholder="John"
-              className={`w-full h-[36px] bg-bgGray rounded-[8px] px-[12px] text-sm outline-none focus:ring-1 focus:ring-black ${
-                errors.firstName ? "ring-1 ring-red-500" : ""
-              }`}
+              className="w-full h-[36px] bg-bgGray rounded-[8px] px-[12px] text-sm outline-none"
             />
+
             {errors.firstName && (
-              <p className="text-xs text-red-500 mt-1">
+
+              <p className="text-xs text-red-500">
                 {errors.firstName.message}
               </p>
+
             )}
+
           </div>
-          {/* ... Repeat for Last Name ... */}
-          <div className="space-y-1">
-            <label className="text-sm font-semibold">Last Name *</label>
+
+          <div>
+
+            <label className="text-sm font-semibold">
+              Last Name *
+            </label>
+
             <input
-              {...register("lastName", {
-                required: "Last name is required",
-              })}
+              {...register(
+                "lastName",
+                {
+                  required:
+                    "Last name is required",
+                }
+              )}
               placeholder="Mensah"
-              className={`w-full h-[36px] bg-bgGray rounded-[8px] px-[12px] text-sm outline-none focus:ring-1 focus:ring-black ${
-                errors.lastName ? "ring-1 ring-red-500" : ""
-              }`}
+              className="w-full h-[36px] bg-bgGray rounded-[8px] px-[12px] text-sm outline-none"
             />
+
             {errors.lastName && (
-              <p className="text-xs text-red-500 mt-1">
+
+              <p className="text-xs text-red-500">
                 {errors.lastName.message}
               </p>
+
             )}
+
           </div>
+
         </div>
 
-        {/* Email Address */}
-        <div className="space-y-1">
-          <label className="text-sm font-semibold">Email Address *</label>
+        {/* Age & Sex */}
+        <div className="grid grid-cols-2 gap-4">
+
+           <div className="space-y-1">
+            <label className="text-sm font-semibold">
+              Age *
+            </label>
+            <select
+              {...register("age", { required: "Age is required" })}
+              className={`w-full h-[36px] bg-bgGray rounded-[8px] px-[12px] text-sm outline-none focus:ring-1 focus:ring-black ${
+                errors.age ? "ring-1 ring-red-500" : ""
+              }`}
+              defaultValue=""
+            >
+              <option value="" disabled>Select age</option>
+              {[...Array(83)].map((_, i) => (
+                <option key={i} value={i + 18}>{i + 18}</option>
+              ))}
+            </select>
+            {errors.age && (
+              <p className="text-xs text-red-500 mt-1">
+                {errors.age.message}
+              </p>
+            )}
+          </div>
+
+          <div>
+
+            <label className="text-sm font-semibold">
+              Sex *
+            </label>
+
+            <select
+              {...register(
+                "sex",
+                {
+                  required:
+                    "Sex is required",
+                }
+              )}
+              className="w-full h-[36px] bg-bgGray rounded-[8px] px-[12px] text-sm outline-none"
+            >
+
+              <option value="">
+                Select Sex
+              </option>
+
+              <option value="MALE">
+                Male
+              </option>
+
+              <option value="FEMALE">
+                Female
+              </option>
+
+            </select>
+
+            {errors.sex && (
+
+              <p className="text-xs text-red-500">
+                {errors.sex.message}
+              </p>
+
+            )}
+
+          </div>
+
+        </div>
+
+        {/* Email */}
+        <div>
+
+          <label className="text-sm font-semibold">
+            Email *
+          </label>
+
           <div className="relative">
-            <Mail className="absolute left-3 top-3 text-textGray" size={18} />
+
+            <Mail
+              className="absolute left-3 top-3 text-textGray"
+              size={18}
+            />
+
             <input
-              {...register("email", {
-                required: "Email is required",
-                pattern: {
-                  value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
-                  message: "Enter a valid email address",
-                },
-              })}
+              {...register(
+                "email",
+                {
+                  required:
+                    "Email is required",
+                }
+              )}
               type="email"
               placeholder="john@email.com"
-              className={`w-full h-[36px] bg-bgGray rounded-[8px] pl-[36px] pr-[12px] text-sm outline-none focus:ring-1 focus:ring-black ${
-                errors.email ? "ring-1 ring-red-500" : ""
-              }`}
+              className="w-full h-[36px] bg-bgGray rounded-[8px] pl-[36px] pr-[12px] text-sm outline-none"
             />
-            {errors.email && (
-              <p className="text-xs text-red-500 mt-1">
-                {errors.email.message}
-              </p>
-            )}
+
           </div>
+
         </div>
 
-        {/* Phone Number */}
-        <div className="space-y-1">
-          <label className="text-sm font-semibold">Phone Number *</label>
+        {/* Phone */}
+        <div>
+
+          <label className="text-sm font-semibold">
+            Phone *
+          </label>
+
           <div className="relative">
-            <Phone className="absolute left-3 top-3 text-textGray" size={18} />
-            <input
-              {...register("phone", {
-                required: "Phone number is required",
-              })}
-              placeholder="+234 802 123 4567"
-              className={`w-full h-[36px] bg-bgGray rounded-[8px] pl-[36px] pr-[12px] text-sm outline-none focus:ring-1 focus:ring-black ${
-                errors.phone ? "ring-1 ring-red-500" : ""
-              }`}
+
+            <Phone
+              className="absolute left-3 top-3 text-textGray"
+              size={18}
             />
-            {errors.phone && (
-              <p className="text-xs text-red-500 mt-1">
-                {errors.phone.message}
-              </p>
-            )}
+
+            <input
+              {...register(
+                "phone",
+                {
+                  required:
+                    "Phone is required",
+                }
+              )}
+              placeholder="+234..."
+              className="w-full h-[36px] bg-bgGray rounded-[8px] pl-[36px] pr-[12px] text-sm outline-none"
+            />
+
           </div>
+
         </div>
 
         {/* Password */}
-        <div className="space-y-1">
-          <label className="text-sm font-semibold">Create Password *</label>
+        <div>
+
+          <label className="text-sm font-semibold">
+            Create Password *
+          </label>
+
           <div className="relative">
-            <Lock className="absolute left-3 top-3 text-textGray" size={18} />
-            <input
-              {...register("password", {
-                required: "Password is required",
-                minLength: {
-                  value: 8,
-                  message: "Password must be at least 8 characters",
-                },
-              })}
-              type="password"
-              placeholder="Min. 8 characters"
-              className={`w-full h-[36px] bg-bgGray rounded-[8px] pl-[36px] pr-[12px] text-sm outline-none focus:ring-1 focus:ring-black ${
-                errors.password ? "ring-1 ring-red-500" : ""
-              }`}
+
+            <Lock
+              className="absolute left-3 top-3 text-textGray"
+              size={18}
             />
-            {errors.password && (
-              <p className="text-xs text-red-500 mt-1">
-                {errors.password.message}
-              </p>
-            )}
+
+            <input
+              type="password"
+              {...register(
+                "password",
+                {
+                  required:
+                    "Password is required",
+
+                  minLength: {
+                    value: 8,
+                    message:
+                      "Password must be at least 8 characters",
+                  },
+                }
+              )}
+              placeholder="Min 8 characters"
+              className="w-full h-[36px] bg-bgGray rounded-[8px] pl-[36px] pr-[12px] text-sm outline-none"
+            />
+
           </div>
+
         </div>
 
-        {/* Action Buttons */}
+        {/* Buttons */}
         <div className="flex gap-3 justify-center mt-8">
+
           <button
             type="button"
-            onClick={() => navigate("/home")} // Use navigate(-1) to go back
-            className="w-[297px] h-[36px] bg-white border border-bgGray rounded-[8px] flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
+            onClick={() => navigate(-1)}
+            className="w-[297px] h-[36px] bg-white border rounded-[8px] flex items-center justify-center gap-2"
           >
-            <ArrowLeft size={16} className="text-textColor" />
-            <span className="font-['Inter'] font-medium text-[14px] text-textColor">
-              Back
-            </span>
+
+            <ArrowLeft size={16} />
+
+            Back
+
           </button>
 
           <button
             type="submit"
             disabled={!isValid}
-            className={`w-[297px] h-[36px] rounded-[8px] flex items-center justify-center gap-2 bg-black text-white transition-all ${
-              isValid
-                ? "hover:bg-opacity-90"
-                : "cursor-not-allowed"
-            }`}
+            className="w-[297px] h-[36px] rounded-[8px] flex items-center justify-center gap-2 bg-black text-white"
           >
-            <span className="font-['Inter'] font-medium text-[14px]">
-              Continue
-            </span>
+
+            Continue
+
             <ArrowRight size={16} />
+
           </button>
+
         </div>
+
       </form>
+
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import React from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import { ArrowLeft, CreditCard, CheckCircle } from "lucide-react";
+import axios from "axios";
 import { useForm } from "react-hook-form";
 
 const BankDetails = () => {
@@ -16,10 +17,50 @@ const BankDetails = () => {
     mode: "onChange",
   });
 
-  const onSubmit = (data) => {
-    setFormValues((prev) => ({ ...prev, ...data }));
-    navigate("/artisan-onboarding/confirmation");
-  };
+
+
+const onSubmit = async (data) => {
+  try {
+    const payload = {
+      ...formValues,
+
+      // REQUIRED FIELDS ENSURED
+      email: formValues.email,
+      password: formValues.password,
+      fullName: formValues.fullName,
+      phone: formValues.phone,
+
+      sex: formValues.sex,
+      age: Number(formValues.age),
+
+      city: formValues.city,
+      state: formValues.state,
+      latitude: Number(formValues.latitude),
+      longitude: Number(formValues.longitude),
+      address: formValues.address,
+
+      businessName: formValues.businessName,
+      yearsExperience: Number(formValues.yearsExperience),
+
+      skills: formValues.skills,
+    };
+
+    const res = await axios.post(
+      "https://skillzonet-backend-auth-v1.onrender.com/api/artisans/register",
+      payload
+    );
+
+    console.log("SUCCESS:", res.data);
+
+    localStorage.setItem("token", res.data.token);
+
+    navigate("/otpVerification");
+
+  } catch (err) {
+    console.error(err.response?.data || err.message);
+    alert(err.response?.data?.message || "Registration failed");
+  }
+};
 
   return (
     <div>
@@ -41,7 +82,7 @@ const BankDetails = () => {
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
         {/* Bank Name */}
         <div>
-          <label className="text-sm font-medium">Bank Name *</label>
+          <label className="text-sm font-medium">Bank Name <span className="text-red-500">*</span></label>
           <select
             {...register("bank", { required: "Bank is required" })}
             className={`w-full h-[40px] bg-bgGray rounded-[8px] px-3 text-sm outline-none focus:ring-1 focus:ring-black ${
@@ -61,7 +102,7 @@ const BankDetails = () => {
 
         {/* Account Number */}
         <div>
-          <label className="text-sm font-medium">Account Number *</label>
+          <label className="text-sm font-medium">Account Number <span className="text-red-500">*</span></label>
           <input
             {...register("accountNumber", {
               pattern: {
@@ -83,7 +124,7 @@ const BankDetails = () => {
 
         {/* Account Name */}
         <div>
-          <label className="text-sm font-medium">Account Name *</label>
+          <label className="text-sm font-medium">Account Name <span className="text-red-500">*</span></label>
           <input
             {...register("accountName", {
               required: "Account name is required",

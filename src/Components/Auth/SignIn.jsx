@@ -1,19 +1,23 @@
 
 import { Outlet } from "react-router-dom";
+import { IoCloseCircle } from "react-icons/io5";
+  import { useNavigate } from "react-router-dom";
+
 
 const SignIn = () => {
+
+  const navigate = useNavigate();
   return (
 
-    <div className="bg-white min-h-screen p-10">
+    <div className="bg-white min-h-screen flex items-center justify-center p-4 lg:p-[55px]">
+ <div className="w-full max-w-[1100px] bg-white rounded-[16px] shadow-lg">
 
-  <div className="max-w-[1200px] mx-auto bg-white rounded-[16px] shadow-lg">
-
-    <div className="grid grid-cols-1 lg:grid-cols-[40%_60%] min-h-screen lg:gap-8 lg:min-h-[750px]">
+     <div className="grid grid-cols-1 lg:grid-cols-[40%_60%] min-h-[600px] lg:min-h-[750px]">
 
       {/* LEFT */}
-      <div className="bg-[#ffffff] flex justify-center items-center mx-auto px-8 ">
+       <div className="bg-[#ffffff] flex justify-center items-center px-6 lg:px-8 py-8">
 
-        <div className="w-full max-w-[420px] px-6 ">
+       <div className="w-full max-w-[420px]">
 
           <Outlet />
 

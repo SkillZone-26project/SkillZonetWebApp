@@ -1,11 +1,10 @@
 import React, { useState, useEffect } from "react";
 import { FaArrowRight } from "react-icons/fa6";
 import { useNavigate } from "react-router-dom";
-import axios from "axios"; 
-import { LuShieldCheck, LuSquareArrowLeft  } from "react-icons/lu";
+import axios from "axios";
+import { LuShieldCheck } from "react-icons/lu";
+import { IoCloseCircle } from "react-icons/io5";
 
-
-// ✅ Utility to mask email
 const maskEmail = (email) => {
   if (!email) return "";
   const [name, domain] = email.split("@");
@@ -15,29 +14,24 @@ const maskEmail = (email) => {
 
 const OTPVerification = () => {
   const navigate = useNavigate();
-  const email = localStorage.getItem("userEmail");
+
+  const email = localStorage.getItem("verifyEmail");
+  const token = localStorage.getItem("token");
+  const role = localStorage.getItem("userRole");
 
   const [otp, setOtp] = useState(Array(6).fill(""));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [resendLoading, setResendLoading] = useState(false);
   const [resendMsg, setResendMsg] = useState("");
-
-  // ⏱️ Timer state (5 minutes = 300 seconds)
   const [timeLeft, setTimeLeft] = useState(300);
 
-  // ⏱️ Timer effect
   useEffect(() => {
     if (timeLeft <= 0) return;
-
-    const timer = setInterval(() => {
-      setTimeLeft((prev) => prev - 1);
-    }, 1000);
-
+    const timer = setInterval(() => setTimeLeft((prev) => prev - 1), 1000);
     return () => clearInterval(timer);
   }, [timeLeft]);
 
-  // ✅ Convert seconds -> MM:SS
   const formatTime = (seconds) => {
     const min = String(Math.floor(seconds / 60)).padStart(2, "0");
     const sec = String(seconds % 60).padStart(2, "0");
@@ -64,62 +58,69 @@ const OTPVerification = () => {
 
     try {
       const code = otp.join("");
+
       if (!code || code.length < 6) {
         setError("Please enter the 6-digit OTP");
         setLoading(false);
         return;
       }
 
-      // const res = await axios.post(
-      //   "https://backend-skillzonet.onrender.com/api/auth/verify-email",
-      //   { email, otp: code }
-      // );
+      const res = await axios.post(
+        "https://skillzonet-backend-auth-v1.onrender.com/api/artisans/verify-email",
+        { otp: code },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
 
-      const token = localStorage.getItem("token");
+      if (res.status === 200) {
+        console.log("Email verified successfully");
 
-await axios.post(
-  "https://backend-skillzonet.onrender.com/api/auth/verify-email",
-  { otp: code },
-  {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  }
-);
+        // IMPORTANT: keep role before clearing storage
+        const savedRole = role;
 
-      if (res.data.success) {
-        navigate("/login");
+        localStorage.removeItem("verifyEmail");
+        localStorage.removeItem("userRole");
+
+        // 👉 send role to success page (IMPORTANT FIX)
+        navigate("/successfulPage", {
+          state: { role: savedRole },
+        });
       } else {
-        setError(res.data.message || "Invalid OTP");
+        setError(res.data.message || "Verification failed");
       }
     } catch (err) {
-      setError(err.response?.data?.message || "OTP verification failed");
+      if (err.response?.status === 401) {
+        setError("Invalid or expired OTP");
+      } else {
+        setError(err.response?.data?.message || "OTP verification failed");
+      }
     } finally {
       setLoading(false);
     }
   };
 
-  // ✅ Resend OTP resets timer
   const handleResend = async () => {
+    if (timeLeft > 0) return;
+
     setError("");
     setResendMsg("");
     setResendLoading(true);
 
     try {
       const res = await axios.post(
-        "https://backend-skillzonet.onrender.com/api/auth/resend-otp",
-        { email }
+        "https://skillzonet-backend-auth-v1.onrender.com/api/artisans/resend-verification-otp",
+        {},
+        { headers: { Authorization: `Bearer ${token}` } }
       );
 
-      if (res.data.success) {
+      if (res.status === 200) {
         setResendMsg("A new OTP has been sent to your email.");
         setOtp(Array(6).fill(""));
-        setTimeLeft(300); // reset timer to 5 min
-      } else {
-        setError(res.data.message || "Failed to resend OTP");
+        setTimeLeft(300);
       }
     } catch (err) {
-      setError(err.response?.data?.message || "Resend failed, please try again.");
+      setError(
+        err.response?.data?.message || "Resend failed, please try again."
+      );
     } finally {
       setResendLoading(false);
     }
@@ -128,102 +129,101 @@ await axios.post(
   return (
     <section className="min-h-screen flex items-center justify-center bg-gray-50 font-secondary px-4">
       <div>
-        <div className="flex flex-col items-center justify-center"> 
- <div>
-  <img src="https://res.cloudinary.com/dqtyrjpeh/image/upload/v1773612741/LOGO_3_r5us13.png" alt="" />
-  </div> 
-        <div className="text-[30px] font-bold text-textColor">
-          <p>OTP Verification</p>
+        <div className="flex flex-col items-center justify-center">
+          <img
+            src="https://res.cloudinary.com/dqtyrjpeh/image/upload/v1774017217/SkillZonet_Logo_2_erxxta.png"
+            alt="SkillZonet Logo"
+            className="w-[70px] h-[75px]"
+          />
+          <p className="text-[30px] font-bold text-textColor">
+            OTP Verification
+          </p>
         </div>
+
+        <div className="relative ml-[20px] group">
+          <IoCloseCircle
+            onClick={() => navigate(-1)}
+            className="text-[25px] text-textGray hover:text-textColor"
+          />
         </div>
-       <div className="ml-[20px] text-textGray hover:text-textColor transition-shadow">
-            <LuSquareArrowLeft onClick={() => navigate(-1)} />
-          </div>
-      <div className="w-full max-w-md bg-white p-6 sm:p-6 rounded-2xl shadow-lg text-center">
-        <div className="flex flex-col items-center justify-center"> 
-          
-<div className="bg-[#DBEAFE] w-[56px] h-[56px] rounded-[28px] text-[#0259CE] text-[30px] flex items-center justify-center">
-  <LuShieldCheck />
-</div>
-</div>
-        {/* Title */}
-        <h1 className="text-[14px] sm:text-[22px] font-semibold text-gray-900 mb-4">
-          Verification Code
-        </h1>
 
-        {/* OTP Label */}
-        <p className="text-gray-800 text-sm font-medium mb-3 w-[307px]">
-          We have sent the verification code to your
- email address
-        </p>
-
-        {/* OTP Input */}
-        <form onSubmit={handleVerify}>
-          <div className="flex justify-center gap-4 mb-6">
-            {otp.map((digit, i) => (
-              <div key={i} className="w-8 sm:w-10 md:w-12 flex flex-col items-center">
-                <input
-                  id={`otp-input-${i}`}
-                  type="text"
-                  maxLength="1"
-                  value={digit}
-                  onChange={(e) => handleChange(e.target.value, i)}
-                  className="w-full h-[56px] text-center text-lg sm:text-xl bg-transparent focus:outline-none border border-black rounded-[8px]"
-                />
-                              </div>
-            ))}
+        <div className="w-full max-w-md bg-white p-6 rounded-2xl shadow-lg text-center">
+          <div className="flex flex-col items-center justify-center mb-4">
+            <div className="bg-[#DBEAFE] w-[56px] h-[56px] rounded-[28px] text-[#0259CE] text-[30px] flex items-center justify-center">
+              <LuShieldCheck />
+            </div>
           </div>
 
-          {/* ✅ Show masked email only after full OTP entered */}
-          {/* {otp.join("").length === 6 && (
-            <p className="text-gray-600 text-sm mb-4">
-              Code sent to <span className="font-medium">{maskEmail(email)}</span>
-            </p>
-          )} */}
+          <h1 className="text-[14px] sm:text-[22px] font-semibold text-gray-900 mb-4">
+            Verification Code
+          </h1>
 
-          {/* Error message */}
-          {error && <p className="text-red-500 text-sm mb-3">{error}</p>}
+          <p className="text-gray-800 text-sm font-medium mb-3">
+            We have sent the verification code to your email address
+          </p>
 
-          {/* Resend success message */}
-          {resendMsg && <p className="text-green-600 text-sm mb-3">{resendMsg}</p>}
+          <p className="text-xs text-gray-500 mb-4">{maskEmail(email)}</p>
 
-          {/* Submit Button */}
-          <button
-            type="submit"
-            disabled={loading}
-            className="verifyButton w-full flex items-center justify-center gap-2 sm:gap-3 bg-black text-white font-medium text-sm sm:text-[14px] py-3 px-4 rounded-lg transition mb-4 disabled:opacity-50"
-          >
-            <span>{loading ? "Submiting..." : "Submit"}</span>
-            <FaArrowRight className="text-base sm:text-lg" />
-          </button>
+          <form onSubmit={handleVerify}>
+            <div className="flex justify-center gap-4 mb-6">
+              {otp.map((digit, i) => (
+                <div key={i} className="w-8 sm:w-10 md:w-12 flex flex-col items-center">
+                  <input
+                    id={`otp-input-${i}`}
+                    type="text"
+                    maxLength="1"
+                    value={digit}
+                    onChange={(e) => handleChange(e.target.value, i)}
+                    className="w-full h-[56px] text-center text-lg sm:text-xl border border-black rounded-[8px]"
+                  />
+                </div>
+              ))}
+            </div>
 
-          {/* Resend Options */}
-          <div className="text-xs sm:text-[12px]">
-            <p className="text-textGray">
-              Didn’t receive the code <span className="text-[#000000]">?</span>{" "}
-              <button
-                type="button"
-                onClick={handleResend}
-                disabled={resendLoading}
-                className="text-[#FF0000] font-medium hover:underline"
-              >
-                {resendLoading ? "Resending..." : "Resend via Email"}
-              </button>
-            </p>
-          </div>
-
-          {/* Expiry Note with countdown */}
-          <div className="mt-3 text-[#C4BFBA] text-xs sm:text-[12px]">
-            {timeLeft > 0 ? (
-              <p className="text-textGray">
-                Code will expire in <span className="countinDown font-semibold text-[#FF0000]">{formatTime(timeLeft)}</span>
-              </p>
-            ) : (
-              <p className="text-[#FF0000] font-medium">OTP expired. Please resend.</p>
+            {error && <p className="text-red-500 text-sm mb-3">{error}</p>}
+            {resendMsg && (
+              <p className="text-green-600 text-sm mb-3">{resendMsg}</p>
             )}
-          </div>
-        </form>
-      </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full flex items-center justify-center gap-2 bg-black text-white py-3 rounded-lg mb-4"
+            >
+              {loading ? "Submitting..." : "Submit"}
+              <FaArrowRight />
+            </button>
+
+            <div className="text-xs">
+              <p className="text-textGray">
+                Didn’t receive the code ?
+                <button
+                  type="button"
+                  onClick={handleResend}
+                  disabled={resendLoading || timeLeft > 0}
+                  className="text-[#FF0000] font-medium ml-1"
+                >
+                  {resendLoading ? "Resending..." : "Resend via Email"}
+                </button>
+              </p>
+            </div>
+
+            <div className="mt-3 text-xs">
+              {timeLeft > 0 ? (
+                <p className="text-textGray">
+                  Code will expire in{" "}
+                  <span className="font-semibold text-[#FF0000]">
+                    {formatTime(timeLeft)}
+                  </span>
+                </p>
+              ) : (
+                <p className="text-[#FF0000] font-medium">
+                  OTP expired. Please resend.
+                </p>
+              )}
+            </div>
+          </form>
+        </div>
       </div>
     </section>
   );
