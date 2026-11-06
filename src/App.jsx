@@ -44,7 +44,6 @@ import UserDashboardLayout from "./UserLayout/UserDashboardLayout";
 import UserDashboard from "./Components/UserPages/Userdashboard/UserDashboard";
 import UserFindArtisans from "./Components/UserPages/Userdashboard/UserFindArtisans";
 import UserMyBookings from "./Components/UserPages/Userdashboard/UserMyBookings";
-import UserMessages from "./Components/UserPages/Userdashboard/UserMessages";
 import UserWallet from "./Components/UserPages/Userdashboard/UserWallet";
 import UserSavedArtisans from "./Components/UserPages/Userdashboard/UserSavedArtisans";
 import UserProfile from "./Components/UserPages/Userdashboard/UserProfile";
@@ -130,10 +129,7 @@ function App() {
       {/* =========================
           HELP ARTICLES
       ========================== */}
-      <Route
-        path="/article/create-account"
-        element={<CreateAccount />}
-      />
+      <Route path="/article/create-account" element={<CreateAccount />} />
 
       <Route
         path="/article/booking-tracking"
@@ -162,24 +158,15 @@ function App() {
       ========================== */}
       <Route element={<UserSignIn />}>
         <Route path="/user-login" element={<UserLoginForm />} />
-        <Route
-          path="/user-forgot-password"
-          element={<UserForgotPassword />}
-        />
-        <Route
-          path="/user-reset-password"
-          element={<UserResetPassword />}
-        />
+        <Route path="/user-forgot-password" element={<UserForgotPassword />} />
+        <Route path="/user-reset-password" element={<UserResetPassword />} />
       </Route>
 
       {/* Kept for compatibility with existing links */}
       <Route path="/userLoginForm" element={<UserLoginForm />} />
       <Route path="/userSignIn" element={<UserSignIn />} />
 
-      <Route
-        path="/user-otpVerification"
-        element={<UserOtpVerification />}
-      />
+      <Route path="/user-otpVerification" element={<UserOtpVerification />} />
 
       {/* =========================
           ROLE / LOGIN SELECTION
@@ -205,15 +192,12 @@ function App() {
           USER DASHBOARD
       ========================== */}
       <Route path="/user" element={<UserDashboardLayout />}>
-        <Route
-          index
-          element={<Navigate to="dashboard" replace />}
-        />
+        <Route index element={<Navigate to="dashboard" replace />} />
 
         <Route path="dashboard" element={<UserDashboard />} />
         <Route path="find-artisans" element={<UserFindArtisans />} />
         <Route path="bookings" element={<UserMyBookings />} />
-        <Route path="messages" element={<UserMessages />} />
+        <Route path="messages" element={<Messages />} />
         <Route path="wallet" element={<UserWallet />} />
         <Route path="saved-artisans" element={<UserSavedArtisans />} />
         <Route path="profile" element={<UserProfile />} />
@@ -223,37 +207,19 @@ function App() {
       {/* =========================
           OTHER USER PAGES
       ========================== */}
-      <Route
-        path="/artisan-profile/:id"
-        element={<ArtisanProfile />}
-      />
+      <Route path="/artisan-profile/:id" element={<ArtisanProfile />} />
 
       {/* =========================
           ARTISAN ONBOARDING
       ========================== */}
-      <Route
-        path="/artisan-onboarding"
-        element={<ArtisanOnboarding />}
-      >
-        <Route
-          index
-          element={<Navigate to="personal-info" replace />}
-        />
+      <Route path="/artisan-onboarding" element={<ArtisanOnboarding />}>
+        <Route index element={<Navigate to="personal-info" replace />} />
 
-        <Route
-          path="personal-info"
-          element={<PersonalInformation />}
-        />
+        <Route path="personal-info" element={<PersonalInformation />} />
 
-        <Route
-          path="professional-details"
-          element={<ProfessionalDetails />}
-        />
+        <Route path="professional-details" element={<ProfessionalDetails />} />
 
-        <Route
-          path="locationSearch"
-          element={<LocationSearch />}
-        />
+        <Route path="locationSearch" element={<LocationSearch />} />
 
         <Route path="location" element={<Location />} />
 
@@ -262,23 +228,14 @@ function App() {
           element={<DocumentVerification />}
         />
 
-        <Route
-          path="bank-details"
-          element={<BankDetails />}
-        />
+        <Route path="bank-details" element={<BankDetails />} />
       </Route>
 
       {/* =========================
           USER ONBOARDING
       ========================== */}
-      <Route
-        path="/user-onboarding"
-        element={<UserOnboarding />}
-      >
-        <Route
-          index
-          element={<Navigate to="user-personal-info" replace />}
-        />
+      <Route path="/user-onboarding" element={<UserOnboarding />}>
+        <Route index element={<Navigate to="user-personal-info" replace />} />
 
         <Route
           path="user-personal-info"
@@ -289,15 +246,9 @@ function App() {
       {/* =========================
           HERO / ARTISAN PAGES
       ========================== */}
-      <Route
-        path="/artisans"
-        element={<AvailableArtisansHero />}
-      />
+      <Route path="/artisans" element={<AvailableArtisansHero />} />
 
-      <Route
-        path="/selectToProceed"
-        element={<SelectToProceed />}
-      />
+      <Route path="/selectToProceed" element={<SelectToProceed />} />
     </Routes>
   );
 }

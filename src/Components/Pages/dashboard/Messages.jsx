@@ -1,233 +1,704 @@
-import React, { useState } from "react";
-import { LuSearch, LuPhone, LuVideo, LuEllipsisVertical } from "react-icons/lu";
+import { useState, useEffect, useRef } from "react";
+import { useParams } from "react-router-dom";
+import axios from "axios";
+import { io } from "socket.io-client"; // npm install socket.io-client
+import { LuPhone, LuVideo, LuEllipsisVertical, LuCheck, LuCheckCheck } from "react-icons/lu";
 
-const Messages = () => {
-  const [selectedChat, setSelectedChat] = useState(0);
+// Placeholder Base URL - adjust according to your configuration
+const API_BASE_URL = "https://skillzonet-backend-auth-v1.onrender.com/api";
 
-  const conversations = [
-    {
-      name: "John Mensah",
-      pic: "https://res.cloudinary.com/dqtyrjpeh/image/upload/v1770670893/ProfilePic_c3yslh.png",
-      time: "2 mins",
-      totatMessage: 2,
-      peroid: "ago",
-      online: true, 
-      messages: [
-        {
-          text: "Hi, I need help with a leaking kitchen sink. Can you come today?",
-          sender: "me",
-          time: "1:10 PM",
-        },
-        {
-          text: "Hello! Yes, I can help. I have availability at 2 PM today. Does that work for you?",
-          sender: "them",
-          time: "1:12 PM",
-        },
-        {
-          text: "Perfect! See you at 2 PM. My address is Lekki Phase 1, near the traffic light.",
-          sender: "me",
-          time: "1:13 PM",
-        },
-        {
-          text: "Great! I'll be there. I'm on my way now.",
-          sender: "them",
-          time: "1:14 PM",
-        },
-      ],
-    },
-    {
-      name: "Michael Brown",
-      pic: "https://res.cloudinary.com/dqtyrjpeh/image/upload/v1771441211/Primitive.img_3_qcvm8i.png",
-      time: "1 hour",
-      peroid: "ago",
-      online: true,
-      messages: [
-        { text: "Thank you for the great review!", sender: "them", time: "11:00 AM" },
-        { text: "Thank you for the great review!.", sender: "me", time: "11:02 AM" },
-      ],
-    },
-    {
-      name: "Kwame Asante",
-      pic: "https://res.cloudinary.com/dqtyrjpeh/image/upload/v1771352175/Primitive.img_1_hblo6a.png",
-      time: "3 hours",
-      totatMessage: 3,
-      peroid: "ago",
-      online: false,
-      messages: [
-        { text: "I can start the carpentry work next Monday.", sender: "them", time: "9:00 AM" },
-        { text: "I can start the carpentry work next Monday..", sender: "me", time: "9:05 AM" },
-      ],
-    },
-    {
-      name: "Abena Adjei",
-      pic: "https://res.cloudinary.com/dqtyrjpeh/image/upload/v1771519219/Primitive.img_4_cq5klr.png",
-      time: "Yesterday",
-      peroid: "ago",
-      online: false,
-      messages: [
-        { text: "Would you like to see some color samples?", sender: "them", time: "4:00 PM" },
-        { text: "Would you like to see some color samples?.", sender: "me", time: "4:10 PM" },
-      ],
-    },
-  ];
 
-  const activeChat = conversations[selectedChat];
+const MessageTicks = ({ status }) => {
+  const normalizedStatus = status?.toUpperCase();
+
+  if (normalizedStatus === "READ") {
+    return (
+      <LuCheckCheck
+        size={16}
+        className="text-blue-500"
+        aria-label="Read"
+      />
+    );
+  }
+
+  if (normalizedStatus === "DELIVERED") {
+    return (
+      <LuCheckCheck
+        size={16}
+        className="text-gray-400"
+        aria-label="Delivered"
+      />
+    );
+  }
 
   return (
-    <div className="h-[calc(100vh-85px)] flex gap-[20px] bg-white mt-[85px] px-4">
+    <LuCheck
+      size={16}
+      className="text-gray-400"
+      aria-label="Sent"
+    />
+  );
+};
 
-      {/* LEFT SIDE */}
-      <div className="border w-[382px] rounded-[8px]">
-        <div className="flex flex-col p-[16px]">
-          <p className="mb-[12px] font-semibold text-[18px]">Message</p>
+const formatMessageTime = (dateValue) => {
+  const date = new Date(dateValue);
 
-          <div className="p-4 w-[350px] h-[36px] gap-[10px] bg-[#F3F3F5] flex items-center rounded-[8px] text-[14px]">
-            <LuSearch />
-            <input
-              type="text"
-              placeholder="Search messages..."
-              className="outline-none bg-transparent w-full"
-            />
-          </div>
+  if (isNaN(date.getTime())) return "";
+
+  return date.toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+};
+
+const formatMessageDate = (dateValue) => {
+  const date = new Date(dateValue);
+
+  if (isNaN(date.getTime())) return "";
+
+  const today = new Date();
+  const yesterday = new Date();
+
+  yesterday.setDate(today.getDate() - 1);
+
+  if (date.toDateString() === today.toDateString()) {
+    return "Today";
+  }
+
+  if (date.toDateString() === yesterday.toDateString()) {
+    return "Yesterday";
+  }
+
+  return date.toLocaleDateString([], {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+};
+
+const Messages = () => {
+  const { artisanId } = useParams();
+
+  const recipientId = artisanId;
+  // --- STATE MANAGEMENT ---
+  const [conversations, setConversations] = useState([]);
+  const [activeChat, setActiveChat] = useState(null);
+  const [messages, setMessages] = useState([]);
+  const [newMessage, setNewMessage] = useState("");
+  // const socketRef = useRef(null);
+  const messagesEndRef = useRef(null);
+  const socketRef = useRef(null);
+  const activeChatRef = useRef(null);
+  activeChatRef.current = activeChat;
+
+  const getUserFromToken = () => {
+    const token = localStorage.getItem("token");
+
+    if (!token) return null;
+
+    try {
+      const payload = JSON.parse(atob(token.split(".")[1]));
+      return payload;
+    } catch (error) {
+      console.error("Invalid token:", error);
+      return null;
+    }
+  };
+
+  // Pull the logged-in artisan's user ID from your authentication storage
+  const currentUser = getUserFromToken();
+
+  const currentUserId =
+    currentUser?.id || currentUser?.userId || currentUser?.sub || null;
+
+  const currentUserRole = (
+    currentUser?.role ||
+    currentUser?.userRole ||
+    (currentUser?.userId ? "USER" : "ARTISAN")
+  ) // Safe automatic fallback detection
+    .toUpperCase();
+    console.log("DECODED TOKEN PAYLOAD:", currentUser);
+
+  // Helper to extract authorization headers
+  const getAuthHeaders = () => {
+    const token = localStorage.getItem("token");
+
+    if (!token) {
+      throw new Error("No authentication token found.");
+    }
+
+    return {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    };
+  };
+
+  // --- WEBSOCKET CONNECTION LIFECYCLE ---
+  // useEffect(() => {
+  //   // 1. Initialize your client socket connection
+  //   socketRef.current = io("https://onrender.com", {
+  //     auth: { token: localStorage.getItem("token") },
+  //     transports: ["websocket", "polling"],
+  //   });
+
+  //   // 2. Listen to global personal user room events for incoming notifications
+  //   socketRef.current.on("new_message", (incomingMsg) => {
+  //     // If the incoming message belongs to our open chat instance, append it instantly
+  //     if (activeChat && incomingMsg.conversationId === activeChat.id) {
+  //       setMessages((prev) => [...prev, incomingMsg]);
+  //       markAsRead(activeChat.id);
+  //     } else {
+  //       // Otherwise refresh sidebar to increment unread badges or update previews
+  //       fetchConversations();
+  //     }
+  //   });
+
+  //   return () => {
+  //     if (socketRef.current) socketRef.current.disconnect();
+  //   };
+  // }, [activeChat]);
+
+  // --- API SERVICE METHODS ---
+  // Fetch all conversation entries for sidebar
+  const fetchConversations = async () => {
+    try {
+      const response = await axios.get(`${API_BASE_URL}/chat/conversations`, {
+        ...getAuthHeaders(),
+        params: {
+          page: 1,
+          limit: 20,
+        },
+      });
+
+      console.log("CONVERSATIONS:", response.data);
+      console.log(
+  "LATEST CONVERSATION COUNTS:",
+  response.data.data.map((conversation) => ({
+    id: conversation.id,
+    userUnreadCount: conversation.userUnreadCount,
+    artisanUnreadCount: conversation.artisanUnreadCount,
+    adminUnreadCount: conversation.adminUnreadCount,
+  }))
+);
+
+      if (response.data.success) {
+        setConversations(response.data.data || []);
+      }
+    } catch (error) {
+      console.error(
+        "FETCH CONVERSATIONS ERROR:",
+        error.response?.data || error.message,
+      );
+    }
+  };
+
+
+  // Fetch historical message logs for clicked conversation
+  const fetchMessages = async (conversationId) => {
+    try {
+      const response = await axios.get(
+        `${API_BASE_URL}/chat/conversations/${conversationId}/messages`,
+        {
+          ...getAuthHeaders(),
+          params: {
+            page: 1,
+            limit: 30,
+          },
+        },
+      );
+
+      console.log("MESSAGES:", response.data);
+
+      if (response.data.success) {
+        const data = response.data.data || [];
+
+        setMessages([...data].reverse());
+      }
+    } catch (error) {
+      console.error(
+        "FETCH MESSAGES ERROR:",
+        error.response?.data || error.message,
+      );
+    }
+  };
+
+  // Reset unread counts on server
+  
+
+const markAsRead = async (conversationId) => {
+  try {
+    const response = await axios.patch(
+      `${API_BASE_URL}/chat/conversations/${conversationId}/read`,
+      {},
+      getAuthHeaders()
+    );
+
+    console.log("MARK AS READ RESPONSE:", response.data);
+
+    const updatedConversations = await axios.get(
+      `${API_BASE_URL}/chat/conversations`,
+      getAuthHeaders()
+    );
+
+    const updatedChat = updatedConversations.data.data?.find(
+      (conversation) => conversation.id === conversationId
+    );
+
+    console.log("UNREAD COUNTS AFTER READ:", {
+      userUnreadCount: updatedChat?.userUnreadCount,
+      artisanUnreadCount: updatedChat?.artisanUnreadCount,
+      adminUnreadCount: updatedChat?.adminUnreadCount,
+    });
+  } catch (error) {
+    console.error(
+      "MARK AS READ ERROR:",
+      error.response?.data || error.message
+    );
+  }
+};
+
+
+// --- WEBSOCKET CONNECTION ---
+useEffect(() => {
+  if (!currentUserId) {
+    console.error("Cannot connect socket: user ID not found.");
+    return;
+  }
+
+  const socket = io(
+    "https://skillzonet-backend-auth-v1.onrender.com",
+    {
+      auth: {
+        userId: currentUserId,
+      },
+      transports: ["websocket", "polling"],
+    }
+  );
+
+  socketRef.current = socket;
+
+  socket.on("connect", () => {
+    console.log("Socket connected:", socket.id);
+  });
+
+  socket.on("connect_error", (error) => {
+    console.error("Socket connection error:", error.message);
+  });
+
+  // Receive real-time messages
+  socket.on("receive_message", (newMessage) => {
+    console.log("REAL-TIME MESSAGE:", newMessage);
+
+    const conversationId = newMessage.conversationId;
+    const isActiveConversation =
+      activeChatRef.current?.id === conversationId;
+
+    if (isActiveConversation) {
+      setMessages((prev) => {
+        // Prevent duplicate messages
+        const alreadyExists = prev.some(
+          (message) => message.id === newMessage.id
+        );
+
+        if (alreadyExists) return prev;
+
+        return [...prev, newMessage];
+      });
+
+      // Acknowledge delivery
+      socket.emit("message_delivered", {
+        messageId: newMessage.id,
+        conversationId,
+      });
+
+      // Tell the backend this conversation is being read
+      socket.emit("read_conversation", {
+        conversationId,
+        readerId: currentUserId,
+        readerType: currentUserRole,
+      });
+    }
+
+    // Refresh the sidebar for conversation previews and badges
+    fetchConversations();
+  });
+
+  // Update delivery status for an individual message
+  socket.on("message_status_updated", (data) => {
+    console.log("MESSAGE STATUS UPDATED:", data);
+
+    setMessages((prev) =>
+      prev.map((message) =>
+        message.id === data.messageId
+          ? { ...message, status: data.status }
+          : message
+      )
+    );
+  });
+
+  
+socket.on("messages_marked_read", async (data) => {
+  console.log("MESSAGES MARKED READ:", data);
+
+  // Only update messages in the conversation currently open.
+  if (activeChatRef.current?.id === data.conversationId) {
+    // A different participant has read the conversation.
+    const otherParticipantRead =
+      data.readerType?.toUpperCase() !== currentUserRole;
+
+    if (otherParticipantRead) {
+      setMessages((prev) =>
+        prev.map((message) => {
+          const isOwnMessage =
+            currentUserRole === "USER"
+              ? message.senderUserId === currentUserId
+              : currentUserRole === "ARTISAN"
+                ? message.senderArtisanId === currentUserId
+                : message.senderAdminId === currentUserId;
+
+          if (isOwnMessage) {
+            return { ...message, status: "READ" };
+          }
+
+          return message;
+        })
+      );
+    }
+  }
+
+  // Refresh unread counts even if this conversation isn't currently open.
+  await fetchConversations();
+});
+
+
+  return () => {
+    socket.off("connect");
+    socket.off("connect_error");
+    socket.off("receive_message");
+    socket.off("message_status_updated");
+    socket.off("messages_marked_read");
+
+    socket.disconnect();
+    socketRef.current = null;
+  };
+}, [currentUserId, currentUserRole]);
+  // Fetch conversations when the component mounts
+  useEffect(() => {
+    fetchConversations();
+  }, []);
+
+
+  // Sync scroll to bottom when messages change
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
+
+
+  // Handle switching active rooms
+
+
+
+const handleSelectConversation = async (chat) => {
+  setActiveChat(chat);
+  setMessages([]);
+
+  // Immediately clear the unread badge for this participant
+  setConversations((prev) =>
+    prev.map((conversation) => {
+      if (conversation.id !== chat.id) return conversation;
+
+      if (currentUserRole === "USER") {
+        return { ...conversation, userUnreadCount: 0 };
+      }
+
+      if (currentUserRole === "ARTISAN") {
+        return { ...conversation, artisanUnreadCount: 0 };
+      }
+
+      return { ...conversation, adminUnreadCount: 0 };
+    })
+  );
+
+  // Join the conversation room
+  socketRef.current?.emit("join_room", {
+    conversationId: chat.id,
+  });
+
+  // Notify the backend that this conversation is being read
+  socketRef.current?.emit("read_conversation", {
+    conversationId: chat.id,
+    readerId: currentUserId,
+    readerType: currentUserRole,
+  });
+
+  await fetchMessages(chat.id);
+  await markAsRead(chat.id);
+  await fetchConversations();
+};
+
+
+  // POST action for messages
+  const handleSendMessage = async (e) => {
+    e.preventDefault();
+
+    if (!newMessage.trim()) return;
+
+    const content = newMessage.trim();
+
+    try {
+      const payload = activeChat
+        ? {
+            conversationId: activeChat.id,
+            content,
+          }
+        : {
+            recipientId,
+            content,
+          };
+
+      const response = await axios.post(
+        `${API_BASE_URL}/chat/messages`,
+        payload,
+        getAuthHeaders(),
+      );
+
+      console.log("SEND MESSAGE:", response.data);
+
+      if (response.data.success) {
+        const sentMessage = response.data.data.message;
+
+        setMessages((prev) => [...prev, sentMessage]);
+
+        setNewMessage("");
+
+        await fetchConversations();
+      }
+    } catch (error) {
+      console.error(
+        "SEND MESSAGE ERROR:",
+        error.response?.data || error.message,
+      );
+    }
+  };
+
+  return (
+    <div className="flex h-screen w-full gap-4 p-4">
+      {/* LEFT SIDE - Conversations List */}
+      <div className="w-[350px] border rounded-[10px] flex flex-col bg-white">
+        <div className="p-4 border-b">
+          <h2 className="text-xl font-bold">Messages</h2>
         </div>
+        <div className="flex-1 overflow-y-auto">
+          {conversations.map((chat) => {
+            // Determine dynamic unread target property by viewing identity permissions
+            const totalUnread =
+              currentUserRole === "USER"
+                ? chat.userUnreadCount
+                : currentUserRole === "ARTISAN"
+                  ? chat.artisanUnreadCount
+                  : (chat.adminUnreadCount ?? 0);
 
-        <div className="border-t mt-[15px] p-4 space-y-2">
-          {conversations.map((chat, index) => (
-            <div
-              key={index}
-              onClick={() => setSelectedChat(index)}
-              className={`p-4 cursor-pointer ${
-                selectedChat === index
-                  ? "bg-gray-100 rounded-[10px]"
-                  : "hover:bg-gray-50 rounded-[10px]"
-              }`}
-            >
-              <div className="flex gap-[10px] items-center">
+            console.log("UNREAD BADGE DEBUG:", {
+              role: currentUserRole,
+              userUnreadCount: chat.userUnreadCount,
+              artisanUnreadCount: chat.artisanUnreadCount,
+              totalUnread,
+            });
 
-                <div className="relative">
-                  <div className="w-[48px] h-[48px] rounded-full overflow-hidden">
-                    <img src={chat.pic} alt="" className="w-full h-full object-cover" />
-                  </div>
+            const latestMsg = chat.messages?.[0]?.content || "No messages yet";
 
-                  {chat.online && (
-                    <div className="absolute bottom-0 right-0 w-3 h-3 bg-[#00C950] border-2 border-white rounded-full"></div>
-                  )}
-                </div>
-
-                <div className="flex-1">
-                  <div className="flex justify-between items-center">
-                    <p className="font-medium text-[16px]">{chat.name}</p>
-
-                    <div className="flex gap-[12px] items-center">
-                      <p className="text-[12px] text-gray-400">
-                        {chat.time} {chat.peroid}
-                      </p>
-
-                      {chat.totatMessage > 0 && (
-                        <p className="bg-black w-[22px] h-[22px] flex items-center justify-center text-white text-[12px] rounded-[6px]">
-                          {chat.totatMessage}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  <p className="text-[12px] text-gray-400 truncate mt-[6px]">
-                    {chat.messages.length > 0
-                      ? chat.messages[chat.messages.length - 1].text
-                      : "No messages yet"}
-                  </p>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* RIGHT SIDE */}
-      <div className="flex-1 flex flex-col border rounded-[10px]">
-
-        {/* Header */}
-        <div className="h-[70px] border-b flex items-center justify-between px-6">
-          <div className="flex gap-[10px] items-center">
-            <div className="relative">
-              <div className="w-[48px] h-[48px] rounded-full overflow-hidden">
-                <img src={activeChat.pic} alt="" className="w-full h-full object-cover" />
-              </div>
-
-              {activeChat.online && (
-                <div className="absolute bottom-0 right-0 w-3 h-3 bg-[#00C950] border-2 border-white rounded-full"></div>
-              )}
-            </div>
-
-            <div>
-              <p className="font-semibold">{activeChat.name}</p>
-              {activeChat.online && (
-                <p className="text-sm text-green-500">Online</p>
-              )}
-            </div>
-          </div>
-
-          <div className="flex gap-[30px] text-lg cursor-pointer">
-            <LuPhone />
-            <LuVideo />
-            <LuEllipsisVertical />
-          </div>
-        </div>
-
-        {/* Messages */}
-        <div className="flex-1 p-6 overflow-y-auto space-y-6 bg-gray-50">
-          {activeChat.messages.length > 0 ? (
-            activeChat.messages.map((msg, index) => (
-              <div key={index}>
-                {msg.sender === "them" ? (
-                  <div className="flex items-start gap-3">
-                    <div className="w-8 h-8 rounded-full overflow-hidden">
+            return (
+              <div
+                key={chat.id}
+                onClick={() => handleSelectConversation(chat)}
+                className={`p-4 cursor-pointer border-b transition-colors hover:bg-gray-50 ${
+                  activeChat?.id === chat.id ? "bg-gray-100" : ""
+                }`}
+              >
+                <div className="flex gap-[12px] items-center">
+                  <div className="relative">
+                    <div className="w-[48px] h-[48px] rounded-full overflow-hidden bg-gray-200">
+                      {/* Note: Fallback user imagery can be bound to placeholder schemas */}
                       <img
-                        src={activeChat.pic}
-                        alt=""
+                        src={
+                          currentUserRole === "USER"
+                            ? chat.artisan?.profilePic || "/default-avatar.png"
+                            : chat.user?.profilePic || "/default-avatar.png"
+                        }
+                        alt="Profile"
                         className="w-full h-full object-cover"
                       />
                     </div>
-
-                    <div>
-                      <div className="bg-white p-3 rounded-lg max-w-[400px] text-sm shadow-sm">
-                        {msg.text}
-                      </div>
-                      <p className="text-xs text-gray-400 mt-1">
-                        {msg.time}
-                      </p>
-                    </div>
                   </div>
-                ) : (
-                  <div className="flex flex-col items-end">
-                    <div className="bg-black text-white p-3 rounded-lg max-w-[400px] text-sm">
-                      {msg.text}
+
+                  <div className="flex-1">
+                    <div className="flex justify-between items-center">
+                      <p className="font-medium text-[16px]">
+                        {/* Render placeholder IDs until profile populations are passed */}
+                        {currentUserRole === "USER"
+                          ? chat.artisan?.fullName || "Artisan"
+                          : chat.user?.fullName || "Client"}
+                      </p>
+
+                      <div className="flex gap-[12px] items-center">
+                        {totalUnread > 0 && (
+                          <p className="bg-black w-[22px] h-[22px] flex items-center justify-center text-white text-[12px] rounded-[6px]">
+                            {totalUnread}
+                          </p>
+                        )}
+                      </div>
                     </div>
-                    <p className="text-xs text-gray-400 mt-1">
-                      {msg.time}
+                    <p className="text-[12px] text-gray-400 truncate mt-[6px]">
+                      {latestMsg}
                     </p>
                   </div>
-                )}
+                </div>
               </div>
-            ))
-          ) : (
-            <div className="text-gray-400 text-sm">
-              Start a conversation...
-            </div>
-          )}
+            );
+          })}
         </div>
+      </div>
 
-        {/* Input */}
-        <div className="p-4 border-t flex gap-3">
-          <input
-            type="text"
-            placeholder="Type a message..."
-            className="flex-1 px-4 py-2 border rounded-lg outline-none text-sm"
-          />
-          <button className="px-5 py-2 bg-black text-white rounded-lg text-sm hover:opacity-90">
-            Send
-          </button>
-        </div>
+      {/* RIGHT SIDE - Chat Workspace Window */}
+      <div className="flex-1 flex flex-col border rounded-[10px] bg-white py-10">
+        {activeChat || artisanId ? (
+          <>
+            {/* Header */}
+            <div className="h-[70px] border-b flex items-center justify-between px-6">
+              <div className="flex gap-[10px] items-center">
+                <div className="w-[48px] h-[48px] rounded-full overflow-hidden bg-gray-200">
+                  <img
+                    src={
+                      currentUserRole === "USER"
+                        ? activeChat?.artisan?.profilePic ||
+                          "/default-avatar.png"
+                        : activeChat?.user?.profilePic || "/default-avatar.png"
+                    }
+                    alt="Profile"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <div>
+                  <p className="font-semibold">
+                    {currentUserRole === "USER"
+                      ? activeChat?.artisan?.fullName || "Artisan"
+                      : activeChat?.user?.fullName || "Client"}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex gap-[30px] text-lg cursor-pointer">
+                <LuPhone />
+                <LuVideo />
+                <LuEllipsisVertical />
+              </div>
+            </div>
+
+            {/* Message Thread History */}
+            <div className="flex-1 p-6 overflow-y-auto space-y-6 bg-gray-50">
+              {messages.length > 0 ? (
+                messages.map((msg, index) => {
+                  const isOwnMessage =
+                    currentUserRole === "USER"
+                      ? msg.senderUserId === currentUserId
+                      : currentUserRole === "ARTISAN"
+                        ? msg.senderArtisanId === currentUserId
+                        : msg.senderAdminId === currentUserId;
+
+                  const currentDate = new Date(msg.createdAt);
+
+                  const previousDate =
+                    index > 0 ? new Date(messages[index - 1].createdAt) : null;
+
+                  const showDateSeparator =
+                    index === 0 ||
+                    currentDate.toDateString() !== previousDate?.toDateString();
+
+                  return (
+                    <div key={msg.id}>
+                      {/* DATE SEPARATOR */}
+                      {showDateSeparator && (
+                        <div className="flex justify-center my-5">
+                          <span className="bg-gray-200 text-gray-600 text-xs px-4 py-2 rounded-full">
+                            {formatMessageDate(msg.createdAt)}
+                          </span>
+                        </div>
+                      )}
+
+                      {/* MESSAGE */}
+                      <div
+                        className={`flex mb-3 ${
+                          isOwnMessage ? "justify-end" : "justify-start"
+                        }`}
+                      >
+                        <div
+                          className={`p-3 rounded-lg max-w-[75%] sm:max-w-[400px] text-sm shadow-sm ${
+                            isOwnMessage
+                              ? "bg-black text-white"
+                              : "bg-white text-black"
+                          }`}
+                        >
+                          {/* Message content, time and ticks */}
+                          <div className="flex items-end gap-2">
+                            <span className="whitespace-pre-wrap break-words">
+                              {msg.content}
+                            </span>
+
+                            <span className="flex items-center gap-1 shrink-0 ml-auto">
+                              <span
+                                className={`text-[10px] ${
+                                  isOwnMessage
+                                    ? "text-gray-300"
+                                    : "text-gray-400"
+                                }`}
+                              >
+                                {formatMessageTime(msg.createdAt)}
+                              </span>
+
+                              {isOwnMessage && (
+                                <MessageTicks status={msg.status} />
+                              )}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              ) : (
+                <div className="text-gray-400 text-sm text-center mt-4">
+                  Start a conversation...
+                </div>
+              )}
+              <div ref={messagesEndRef} />
+            </div>
+
+            {/* Input Action Tray Form */}
+            <form
+              onSubmit={handleSendMessage}
+              className="p-4 border-t flex gap-3"
+            >
+              <input
+                type="text"
+                placeholder="Type a message..."
+                value={newMessage}
+                onChange={(e) => setNewMessage(e.target.value)}
+                className="flex-1 px-4 py-2 border rounded-lg outline-none text-sm"
+              />
+              <button
+                type="submit"
+                className="px-5 py-2 bg-black text-white rounded-lg text-sm hover:opacity-90"
+              >
+                Send
+              </button>
+            </form>
+          </>
+        ) : (
+          <div className="flex-1 flex items-center justify-center text-gray-400">
+            Select a conversation from the sidebar to start chatting.
+          </div>
+        )}
       </div>
     </div>
   );
