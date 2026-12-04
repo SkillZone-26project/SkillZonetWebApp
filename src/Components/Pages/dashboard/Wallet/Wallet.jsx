@@ -1,3 +1,4 @@
+import { useState } from "react";
 import WalletSummary from "./WalletSummary";
 import BankDetails from "./BankDetails";
 import WithdrawalRequests from "./WithdrawalRequests";

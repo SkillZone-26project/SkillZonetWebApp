@@ -45,7 +45,7 @@ const BankDetails = () => {
         },
       });
 
-      if (response.data.success) {
+      if (response.data.success === true) {
         const data = response.data.data;
 
         // Save backend data
@@ -58,18 +58,37 @@ const BankDetails = () => {
           bankName: data?.bankName || "",
           bankCode: data?.bankCode || "",
         });
-      }
-    } catch (error) {
-      console.error(
-        "Failed to fetch bank details:",
-        error.response?.data || error.message
-      );
 
-      setError(
-        error.response?.data?.message ||
-          "Unable to fetch bank account details."
-      );
-    } finally {
+        setIsEditing(false);
+      }
+ } catch (error) {
+  const statusCode = error.response?.status;
+
+  if (statusCode === 404) {
+    // Artisan has not registered bank details yet
+    setBankDetails(null);
+
+    setFormData({
+      accountName: "",
+      accountNumber: "",
+      bankName: "",
+      bankCode: "",
+    });
+
+    setIsEditing(true);
+    setError("");
+  } else {
+    console.error(
+      "Failed to fetch bank details:",
+      error.response?.data || error.message
+    );
+
+    setError(
+      error.response?.data?.message ||
+        "Unable to fetch bank account details."
+    );
+  }
+} finally {
       setIsLoading(false);
     }
   };
@@ -114,20 +133,23 @@ const BankDetails = () => {
   // CANCEL EDIT
   // ==========================================
   const handleCancel = () => {
-    setError("");
-    setSuccess("");
+  setError("");
+  setSuccess("");
 
-    if (bankDetails) {
-      setFormData({
-        accountName: bankDetails.accountName || "",
-        accountNumber: bankDetails.accountNumber || "",
-        bankName: bankDetails.bankName || "",
-        bankCode: bankDetails.bankCode || "",
-      });
-    }
+  // Don't allow closing the form if no bank details exist
+  if (!bankDetails) {
+    return;
+  }
 
-    setIsEditing(false);
-  };
+  setFormData({
+    accountName: bankDetails.accountName || "",
+    accountNumber: bankDetails.accountNumber || "",
+    bankName: bankDetails.bankName || "",
+    bankCode: bankDetails.bankCode || "",
+  });
+
+  setIsEditing(false);
+};
 
   // ==========================================
   // UPDATE BANK DETAILS
@@ -181,7 +203,7 @@ const BankDetails = () => {
         }
       );
 
-      if (response.data.success) {
+      if (response.data.success === true) {
         const updatedData = response.data.data;
 
         // Update displayed bank details
@@ -382,7 +404,11 @@ const BankDetails = () => {
               disabled={isSaving}
               className="text-sm bg-black text-white px-4 py-2 rounded-md hover:bg-gray-800 disabled:opacity-50"
             >
-              {isSaving ? "Saving..." : "Save Changes"}
+              {isSaving
+  ? "Saving..."
+  : bankDetails
+  ? "Update Bank Details"
+  : "Save Bank Details"}
             </button>
 
           </div>

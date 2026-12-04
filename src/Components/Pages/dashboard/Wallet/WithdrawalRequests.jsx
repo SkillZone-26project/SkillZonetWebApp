@@ -52,80 +52,102 @@ const WithdrawalRequests = ({ refreshKey }) => {
         // ==========================================
         // FETCH BOTH APIs
         // ==========================================
-        const [withdrawalResponse, bankResponse] =
-          await Promise.all([
-            axios.get(
-              `${WITHDRAWAL_API}?page=${currentPage}&limit=${limit}`,
-              config
-            ),
+        const [withdrawalResult, bankResult] =
+  await Promise.allSettled([
+    axios.get(
+  `${WITHDRAWAL_API}?page=${currentPage}&limit=${limit}`,
+  config
+),
 
-            axios.get(BANK_DETAILS_API, config),
-          ]);
 
-        // ==========================================
-        // BANK DETAILS
-        // ==========================================
-        if (bankResponse.data.success) {
-          const bankData = bankResponse.data.data;
+    axios.get(BANK_DETAILS_API, config),
+  ]);
 
-          setBankName(bankData?.bankName || "");
-        }
+ // ==========================================
+// BANK DETAILS
+if (bankResult.status === "fulfilled") {
+  const bankResponse = bankResult.value;
 
-        // ==========================================
-        // WITHDRAWAL HISTORY
-        // ==========================================
-        if (withdrawalResponse.data.success) {
-          const withdrawalData = withdrawalResponse.data.data;
+  if (bankResponse.data.status === "success") {
+    const bankData = bankResponse.data.data;
+    setBankName(bankData?.bankName || "");
+  }
+} else {
+  const statusCode = bankResult.reason?.response?.status;
 
-          setWithdrawals(withdrawalData || []);
+  if (statusCode === 404) {
+    // No bank details registered yet.
+    setBankName("");
+  } else {
+    console.error(
+      "Failed to fetch bank details:",
+      bankResult.reason?.response?.data ||
+        bankResult.reason?.message
+    );
+  }
+}
 
-          // ==========================================
-          // PAGINATION DATA
-          // ==========================================
-          const pagination =
-            withdrawalResponse.data.pagination;
+// ==========================================
+// WITHDRAWAL HISTORY
+// ==========================================
+if (withdrawalResult.status === "fulfilled") {
+  const withdrawalResponse = withdrawalResult.value;
 
-          if (pagination) {
-            setTotalPages(
-              pagination.totalPages || 1
-            );
-          }
-        }
-      } catch (error) {
-        console.error(
-          "Failed to fetch withdrawal data:",
-          error.response?.data || error.message
-        );
+  console.log("WITHDRAWAL API RESPONSE:", withdrawalResponse.data);
 
-        setError(
-          error.response?.data?.message ||
-            "Unable to fetch withdrawal requests."
-        );
-      } finally {
-        if (showLoading) {
-          setIsLoading(false);
-        }
-      }
-    },
-    [currentPage]
+  if (withdrawalResponse.data.success === true) {
+    const withdrawalData = withdrawalResponse.data.data;
+
+    setWithdrawals(
+      Array.isArray(withdrawalData) ? withdrawalData : []
+    );
+
+    // UPDATE PAGINATION
+    setTotalPages(
+      withdrawalResponse.data.pagination?.totalPages || 1
+    );
+  } else {
+    setWithdrawals([]);
+    setTotalPages(1);
+
+    setError(
+      withdrawalResponse.data.message ||
+        "Unable to fetch withdrawal requests."
+    );
+  }
+} else {
+  console.error(
+    "Failed to fetch withdrawal requests:",
+    withdrawalResult.reason?.response?.data ||
+      withdrawalResult.reason?.message
   );
 
-  // ==========================================
-  // INITIAL FETCH + PAGE CHANGE
-  // ==========================================
-  useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+  setError(
+    withdrawalResult.reason?.response?.data?.message ||
+      "Unable to fetch withdrawal requests."
+  );
+}
+
+} catch (error) {
+  console.error("Unexpected error:", error);
+
+  setError("Something went wrong while fetching data.");
+
+} finally {
+  if (showLoading) {
+    setIsLoading(false);
+  }
+}
+},
+[currentPage]
+);
 
   // ==========================================
-  // REFRESH WHEN WITHDRAWAL IS SUBMITTED
-  // ==========================================
-  useEffect(() => {
-    if (refreshKey > 0) {
-      // Go back to page 1 after a new withdrawal
-      setCurrentPage(1);
-    }
-  }, [refreshKey]);
+// INITIAL FETCH, PAGE CHANGE & REFRESH
+// ==========================================
+useEffect(() => {
+  fetchData();
+}, [fetchData, refreshKey]);
 
   // ==========================================
   // AUTO REFRESH EVERY 10 SECONDS
@@ -284,11 +306,12 @@ const WithdrawalRequests = ({ refreshKey }) => {
 
                     {/* AMOUNT */}
                     <p className="font-medium">
-                      ₦
-                      {(
-                        item.amountRequestedInt / 100
-                      ).toLocaleString("en-NG")}
-                    </p>
+  ₦
+  {Number(item.amountRequestedInt).toLocaleString("en-NG", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}
+</p>
 
                     {/* STATUS */}
                     <StatusBadge

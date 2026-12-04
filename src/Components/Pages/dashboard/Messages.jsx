@@ -117,7 +117,7 @@ const Messages = () => {
     (currentUser?.userId ? "USER" : "ARTISAN")
   ) // Safe automatic fallback detection
     .toUpperCase();
-    console.log("DECODED TOKEN PAYLOAD:", currentUser);
+  console.log("DECODED TOKEN PAYLOAD:", currentUser);
 
   // Helper to extract authorization headers
   const getAuthHeaders = () => {
@@ -173,14 +173,14 @@ const Messages = () => {
 
       console.log("CONVERSATIONS:", response.data);
       console.log(
-  "LATEST CONVERSATION COUNTS:",
-  response.data.data.map((conversation) => ({
-    id: conversation.id,
-    userUnreadCount: conversation.userUnreadCount,
-    artisanUnreadCount: conversation.artisanUnreadCount,
-    adminUnreadCount: conversation.adminUnreadCount,
-  }))
-);
+        "LATEST CONVERSATION COUNTS:",
+        response.data.data.map((conversation) => ({
+          id: conversation.id,
+          userUnreadCount: conversation.userUnreadCount,
+          artisanUnreadCount: conversation.artisanUnreadCount,
+          adminUnreadCount: conversation.adminUnreadCount,
+        })),
+      );
 
       if (response.data.success) {
         setConversations(response.data.data || []);
@@ -192,7 +192,6 @@ const Messages = () => {
       );
     }
   };
-
 
   // Fetch historical message logs for clicked conversation
   const fetchMessages = async (conversationId) => {
@@ -211,9 +210,28 @@ const Messages = () => {
       console.log("MESSAGES:", response.data);
 
       if (response.data.success) {
-        const data = response.data.data || [];
+        const data = [...(response.data.data || [])].reverse();
 
-        setMessages([...data].reverse());
+        setMessages((prev) => {
+          const messageMap = new Map(
+            prev.map((message) => [message.id, message]),
+          );
+
+          data.forEach((message) => {
+            messageMap.set(message.id, message);
+          });
+
+          const updatedMessages = [...messageMap.values()].sort(
+            (a, b) => new Date(a.createdAt) - new Date(b.createdAt),
+          );
+
+          // Avoid unnecessary updates when nothing has changed.
+          if (JSON.stringify(prev) === JSON.stringify(updatedMessages)) {
+            return prev;
+          }
+
+          return updatedMessages;
+        });
       }
     } catch (error) {
       console.error(
@@ -224,219 +242,223 @@ const Messages = () => {
   };
 
   // Reset unread counts on server
-  
 
-const markAsRead = async (conversationId) => {
-  try {
-    const response = await axios.patch(
-      `${API_BASE_URL}/chat/conversations/${conversationId}/read`,
-      {},
-      getAuthHeaders()
-    );
+  const markAsRead = async (conversationId) => {
+    try {
+      const response = await axios.patch(
+        `${API_BASE_URL}/chat/conversations/${conversationId}/read`,
+        {},
+        getAuthHeaders(),
+      );
 
-    console.log("MARK AS READ RESPONSE:", response.data);
+      console.log("MARK AS READ RESPONSE:", response.data);
 
-    const updatedConversations = await axios.get(
-      `${API_BASE_URL}/chat/conversations`,
-      getAuthHeaders()
-    );
+      const updatedConversations = await axios.get(
+        `${API_BASE_URL}/chat/conversations`,
+        getAuthHeaders(),
+      );
 
-    const updatedChat = updatedConversations.data.data?.find(
-      (conversation) => conversation.id === conversationId
-    );
+      const updatedChat = updatedConversations.data.data?.find(
+        (conversation) => conversation.id === conversationId,
+      );
 
-    console.log("UNREAD COUNTS AFTER READ:", {
-      userUnreadCount: updatedChat?.userUnreadCount,
-      artisanUnreadCount: updatedChat?.artisanUnreadCount,
-      adminUnreadCount: updatedChat?.adminUnreadCount,
-    });
-  } catch (error) {
-    console.error(
-      "MARK AS READ ERROR:",
-      error.response?.data || error.message
-    );
-  }
-};
+      console.log("UNREAD COUNTS AFTER READ:", {
+        userUnreadCount: updatedChat?.userUnreadCount,
+        artisanUnreadCount: updatedChat?.artisanUnreadCount,
+        adminUnreadCount: updatedChat?.adminUnreadCount,
+      });
+    } catch (error) {
+      console.error(
+        "MARK AS READ ERROR:",
+        error.response?.data || error.message,
+      );
+    }
+  };
 
+  // --- WEBSOCKET CONNECTION ---
+  useEffect(() => {
+    if (!currentUserId) {
+      console.error("Cannot connect socket: user ID not found.");
+      return;
+    }
 
-// --- WEBSOCKET CONNECTION ---
-useEffect(() => {
-  if (!currentUserId) {
-    console.error("Cannot connect socket: user ID not found.");
-    return;
-  }
-
-  const socket = io(
-    "https://skillzonet-backend-auth-v1.onrender.com",
-    {
+    const socket = io("https://skillzonet-backend-auth-v1.onrender.com", {
       auth: {
         userId: currentUserId,
       },
       transports: ["websocket", "polling"],
-    }
-  );
+    });
 
-  socketRef.current = socket;
+    socketRef.current = socket;
 
-  socket.on("connect", () => {
-    console.log("Socket connected:", socket.id);
-  });
+    socket.on("connect", () => {
+      console.log("Socket connected:", socket.id);
+    });
 
-  socket.on("connect_error", (error) => {
-    console.error("Socket connection error:", error.message);
-  });
+    socket.on("connect_error", (error) => {
+      console.error("Socket connection error:", error.message);
+    });
 
-  // Receive real-time messages
-  socket.on("receive_message", (newMessage) => {
-    console.log("REAL-TIME MESSAGE:", newMessage);
+    // Receive real-time messages
+    socket.on("receive_message", (newMessage) => {
+      console.log("REAL-TIME MESSAGE:", newMessage);
 
-    const conversationId = newMessage.conversationId;
-    const isActiveConversation =
-      activeChatRef.current?.id === conversationId;
+      const conversationId = newMessage.conversationId;
+      const isActiveConversation = activeChatRef.current?.id === conversationId;
 
-    if (isActiveConversation) {
-      setMessages((prev) => {
-        // Prevent duplicate messages
-        const alreadyExists = prev.some(
-          (message) => message.id === newMessage.id
-        );
+      if (isActiveConversation) {
+        setMessages((prev) => {
+          // Prevent duplicate messages
+          const alreadyExists = prev.some(
+            (message) => message.id === newMessage.id,
+          );
 
-        if (alreadyExists) return prev;
+          if (alreadyExists) return prev;
 
-        return [...prev, newMessage];
-      });
+          return [...prev, newMessage];
+        });
 
-      // Acknowledge delivery
-      socket.emit("message_delivered", {
-        messageId: newMessage.id,
-        conversationId,
-      });
+        // Acknowledge delivery
+        socket.emit("message_delivered", {
+          messageId: newMessage.id,
+          conversationId,
+        });
 
-      // Tell the backend this conversation is being read
-      socket.emit("read_conversation", {
-        conversationId,
-        readerId: currentUserId,
-        readerType: currentUserRole,
-      });
-    }
+        // Tell the backend this conversation is being read
+        socket.emit("read_conversation", {
+          conversationId,
+          readerId: currentUserId,
+          readerType: currentUserRole,
+        });
+      }
 
-    // Refresh the sidebar for conversation previews and badges
-    fetchConversations();
-  });
+      // Refresh the sidebar for conversation previews and badges
+      fetchConversations();
+    });
 
-  // Update delivery status for an individual message
-  socket.on("message_status_updated", (data) => {
-    console.log("MESSAGE STATUS UPDATED:", data);
+    // Update delivery status for an individual message
+    socket.on("message_status_updated", (data) => {
+      console.log("MESSAGE STATUS UPDATED:", data);
 
-    setMessages((prev) =>
-      prev.map((message) =>
-        message.id === data.messageId
-          ? { ...message, status: data.status }
-          : message
-      )
-    );
-  });
-
-  
-socket.on("messages_marked_read", async (data) => {
-  console.log("MESSAGES MARKED READ:", data);
-
-  // Only update messages in the conversation currently open.
-  if (activeChatRef.current?.id === data.conversationId) {
-    // A different participant has read the conversation.
-    const otherParticipantRead =
-      data.readerType?.toUpperCase() !== currentUserRole;
-
-    if (otherParticipantRead) {
       setMessages((prev) =>
-        prev.map((message) => {
-          const isOwnMessage =
-            currentUserRole === "USER"
-              ? message.senderUserId === currentUserId
-              : currentUserRole === "ARTISAN"
-                ? message.senderArtisanId === currentUserId
-                : message.senderAdminId === currentUserId;
-
-          if (isOwnMessage) {
-            return { ...message, status: "READ" };
-          }
-
-          return message;
-        })
+        prev.map((message) =>
+          message.id === data.messageId
+            ? { ...message, status: data.status }
+            : message,
+        ),
       );
-    }
-  }
+    });
 
-  // Refresh unread counts even if this conversation isn't currently open.
-  await fetchConversations();
-});
+    socket.on("messages_marked_read", async (data) => {
+      console.log("MESSAGES MARKED READ:", data);
 
+      // Only update messages in the conversation currently open.
+      if (activeChatRef.current?.id === data.conversationId) {
+        // A different participant has read the conversation.
+        const otherParticipantRead =
+          data.readerType?.toUpperCase() !== currentUserRole;
 
-  return () => {
-    socket.off("connect");
-    socket.off("connect_error");
-    socket.off("receive_message");
-    socket.off("message_status_updated");
-    socket.off("messages_marked_read");
+        if (otherParticipantRead) {
+          setMessages((prev) =>
+            prev.map((message) => {
+              const isOwnMessage =
+                currentUserRole === "USER"
+                  ? message.senderUserId === currentUserId
+                  : currentUserRole === "ARTISAN"
+                    ? message.senderArtisanId === currentUserId
+                    : message.senderAdminId === currentUserId;
 
-    socket.disconnect();
-    socketRef.current = null;
-  };
-}, [currentUserId, currentUserRole]);
+              if (isOwnMessage) {
+                return { ...message, status: "READ" };
+              }
+
+              return message;
+            }),
+          );
+        }
+      }
+
+      // Refresh unread counts even if this conversation isn't currently open.
+      await fetchConversations();
+    });
+
+    return () => {
+      socket.off("connect");
+      socket.off("connect_error");
+      socket.off("receive_message");
+      socket.off("message_status_updated");
+      socket.off("messages_marked_read");
+
+      socket.disconnect();
+      socketRef.current = null;
+    };
+  }, [currentUserId, currentUserRole]);
   // Fetch conversations when the component mounts
   useEffect(() => {
     fetchConversations();
   }, []);
-
 
   // Sync scroll to bottom when messages change
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
+  // Automatically refresh the active conversation
+  useEffect(() => {
+    if (!activeChat?.id) return;
+
+    const refreshChat = () => {
+      fetchMessages(activeChat.id);
+      fetchConversations();
+    };
+
+    // Check for new messages every 5 seconds.
+    const intervalId = setInterval(refreshChat, 5000);
+
+    return () => {
+      clearInterval(intervalId);
+    };
+  }, [activeChat?.id]);
 
   // Handle switching active rooms
 
+  const handleSelectConversation = async (chat) => {
+    setActiveChat(chat);
+    setMessages([]);
 
+    // Immediately clear the unread badge for this participant
+    setConversations((prev) =>
+      prev.map((conversation) => {
+        if (conversation.id !== chat.id) return conversation;
 
-const handleSelectConversation = async (chat) => {
-  setActiveChat(chat);
-  setMessages([]);
+        if (currentUserRole === "USER") {
+          return { ...conversation, userUnreadCount: 0 };
+        }
 
-  // Immediately clear the unread badge for this participant
-  setConversations((prev) =>
-    prev.map((conversation) => {
-      if (conversation.id !== chat.id) return conversation;
+        if (currentUserRole === "ARTISAN") {
+          return { ...conversation, artisanUnreadCount: 0 };
+        }
 
-      if (currentUserRole === "USER") {
-        return { ...conversation, userUnreadCount: 0 };
-      }
+        return { ...conversation, adminUnreadCount: 0 };
+      }),
+    );
 
-      if (currentUserRole === "ARTISAN") {
-        return { ...conversation, artisanUnreadCount: 0 };
-      }
+    // Join the conversation room
+    socketRef.current?.emit("join_room", {
+      conversationId: chat.id,
+    });
 
-      return { ...conversation, adminUnreadCount: 0 };
-    })
-  );
+    // Notify the backend that this conversation is being read
+    socketRef.current?.emit("read_conversation", {
+      conversationId: chat.id,
+      readerId: currentUserId,
+      readerType: currentUserRole,
+    });
 
-  // Join the conversation room
-  socketRef.current?.emit("join_room", {
-    conversationId: chat.id,
-  });
-
-  // Notify the backend that this conversation is being read
-  socketRef.current?.emit("read_conversation", {
-    conversationId: chat.id,
-    readerId: currentUserId,
-    readerType: currentUserRole,
-  });
-
-  await fetchMessages(chat.id);
-  await markAsRead(chat.id);
-  await fetchConversations();
-};
-
+    await fetchMessages(chat.id);
+    await markAsRead(chat.id);
+    await fetchConversations();
+  };
 
   // POST action for messages
   const handleSendMessage = async (e) => {
@@ -702,6 +724,6 @@ const handleSelectConversation = async (chat) => {
       </div>
     </div>
   );
-};
+};;
 
 export default Messages;

@@ -17,7 +17,10 @@ const UserMyBookingsCard = ({ item, onViewContract }) => {
       {/* Avatar */}
       <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full overflow-hidden p-0.5 shrink-0 bg-white">
         <img
-          src={item.avatar || `https://ui-avatars.com{item.user}`}
+          src={
+  item.avatar ||
+  `https://ui-avatars.com/api/?name=${encodeURIComponent(item.user || "User")}`
+}
           alt={item.user}
           className="w-full h-full object-cover rounded-full"
         />
@@ -62,7 +65,7 @@ const UserMyBookingsCard = ({ item, onViewContract }) => {
             </span>
 
             <p className="text-sm sm:text-lg font-bold text-gray-900 mt-0.5 sm:mt-1">
-              ₦{item.price.toLocaleString()}
+              ₦{Number(item.price || 0).toLocaleString("en-NG")}
             </p>
           </div>
 

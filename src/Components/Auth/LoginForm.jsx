@@ -55,6 +55,13 @@ const LoginForm = () => {
       localStorage.setItem("refreshToken", refreshToken);
       localStorage.setItem("sessionId", sessionId);
 
+      // Save artisan information for wallet top-up
+      const artisanData = artisan || responseData?.artisan;
+
+      if (artisanData) {
+        localStorage.setItem("artisanDetails", JSON.stringify(artisanData));
+      }
+
       // ----------------------------------------
       // Try to get artisan ID from response
       // ----------------------------------------
@@ -78,17 +85,10 @@ const LoginForm = () => {
 
           if (tokenParts.length === 3) {
             const decodedPayload = JSON.parse(
-              atob(
-                tokenParts[1]
-                  .replace(/-/g, "+")
-                  .replace(/_/g, "/")
-              )
+              atob(tokenParts[1].replace(/-/g, "+").replace(/_/g, "/")),
             );
 
-            console.log(
-              "DECODED ARTISAN TOKEN:",
-              decodedPayload
-            );
+            console.log("DECODED ARTISAN TOKEN:", decodedPayload);
 
             loggedInArtisanId =
               decodedPayload.id ||
@@ -97,10 +97,7 @@ const LoginForm = () => {
               decodedPayload.sub;
           }
         } catch (decodeError) {
-          console.error(
-            "Could not decode artisan token:",
-            decodeError
-          );
+          console.error("Could not decode artisan token:", decodeError);
         }
       }
 
@@ -108,19 +105,11 @@ const LoginForm = () => {
       // Save artisan ID
       // ----------------------------------------
       if (loggedInArtisanId) {
-        localStorage.setItem(
-          "artisanId",
-          loggedInArtisanId
-        );
+        localStorage.setItem("artisanId", loggedInArtisanId);
 
-        console.log(
-          "ARTISAN ID SAVED:",
-          loggedInArtisanId
-        );
+        console.log("ARTISAN ID SAVED:", loggedInArtisanId);
       } else {
-        console.error(
-          "ARTISAN ID COULD NOT BE FOUND"
-        );
+        console.error("ARTISAN ID COULD NOT BE FOUND");
       }
 
       // Go to dashboard

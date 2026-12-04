@@ -60,15 +60,15 @@ const UserLoginForm = () => {
       {/* LOGO SECTION */}
 
       {/* CLOSE BUTTON */}
-            <div className="absolute top-6 left-[30px] lg:left-[85px] group cursor-pointer">
-              <IoCloseCircle
-                onClick={() => navigate(-1)}
-                className="text-[28px] text-textGray hover:text-textColor transition"
-              />
-              <span className="absolute bottom-full mb-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 bg-black text-white text-xs px-2 py-1 rounded">
-                Close
-              </span>
-            </div>
+      <div className="absolute top-6 left-[30px] lg:left-[85px] group cursor-pointer">
+        <IoCloseCircle
+          onClick={() => navigate(-1)}
+          className="text-[28px] text-textGray hover:text-textColor transition"
+        />
+        <span className="absolute bottom-full mb-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 bg-black text-white text-xs px-2 py-1 rounded">
+          Close
+        </span>
+      </div>
       <div className="flex items-center justify-center mb-10">
         <img
           src="https://res.cloudinary.com/dqtyrjpeh/image/upload/v1774017217/SkillZonet_Logo_2_erxxta.png"
@@ -83,10 +83,7 @@ const UserLoginForm = () => {
       </h1>
 
       {/* FORM */}
-      <form
-        onSubmit={handleSubmit(onSubmit)}
-        className="space-y-6 pb-8"
-      >
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 pb-8">
         {/* EMAIL */}
         <div>
           <input
@@ -105,52 +102,51 @@ const UserLoginForm = () => {
           />
 
           {errors.email && (
-            <p className="text-red-500 text-sm mt-1">
-              {errors.email.message}
-            </p>
+            <p className="text-red-500 text-sm mt-1">{errors.email.message}</p>
           )}
         </div>
 
         {/* PASSWORD */}
-        <div className="relative">
-  <input
-    type={showPassword ? "text" : "password"}
-    placeholder="Password"
-    className={`w-full h-[56px] px-4 pr-12 rounded-lg bg-[#E9E8E8] outline-none ${
-      errors.password ? "border border-red-500" : ""
-    }`}
-    {...register("password", {
-      required: "Password is required",
-      minLength: {
-        value: 8,
-        message: "Password must be at least 8 characters",
-      },
-      pattern: {
-        value:
-          /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])/,
-        message:
-          "Must include uppercase, lowercase, number & special character",
-      },
-    })}
-  />
+        <div>
+          <div className="relative">
+            <input
+              type={showPassword ? "text" : "password"}
+              placeholder="Password"
+              className={`w-full h-[56px] px-4 pr-12 rounded-lg bg-[#E9E8E8] outline-none ${
+                errors.password ? "border border-red-500" : ""
+              }`}
+              {...register("password", {
+                required: "Password is required",
+                minLength: {
+                  value: 8,
+                  message: "Password must be at least 8 characters",
+                },
+                pattern: {
+                  value: /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])/,
+                  message:
+                    "Must include uppercase, lowercase, number & special character",
+                },
+              })}
+            />
 
-  <button
-    type="button"
-    onClick={() => setShowPassword(!showPassword)}
-    className="absolute inset-y-0 right-3 flex items-center text-gray-500"
-  >
-    {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-  </button>
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center justify-center text-gray-500"
+            >
+              {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+            </button>
+          </div>
 
-  {errors.password && (
-    <p className="text-red-500 text-sm mt-1">
-      {errors.password.message}
-    </p>
-  )}
-</div>
+          {errors.password && (
+            <p className="text-red-500 text-sm mt-1">
+              {errors.password.message}
+            </p>
+          )}
+        </div>
 
         {/* FORGOT PASSWORD */}
-        <Link 
+        <Link
           to="/user-forgot-password"
           className="font-bold text-[12px] text-black"
         >
@@ -164,9 +160,7 @@ const UserLoginForm = () => {
           className="w-full h-[44px] flex justify-center items-center gap-2 rounded-lg bg-[#030213] text-white font-bold transition hover:bg-[#111827] disabled:opacity-70"
         >
           {isSubmitting ? "Logging in..." : "Log in"}
-          {!isSubmitting && (
-            <ArrowRight className="w-[16px] h-[16px]" />
-          )}
+          {!isSubmitting && <ArrowRight className="w-[16px] h-[16px]" />}
         </button>
 
         {/* POLICY TEXT */}
@@ -190,21 +184,28 @@ const UserLoginForm = () => {
           </div>
         </div>
 
-       {/* GOOGLE BUTTON */}
-        <button 
-        type="submit"
-        className="w-full h-[44px] flex items-center justify-center gap-[10px] lg:gap-[30px] px-3 py-2 bg-[#CECECE] text-black font-bold rounded-lg ">
-   {/* Google "G" Logo SVG  */}
-  <img src="https://res.cloudinary.com/dqtyrjpeh/image/upload/q_auto/f_auto/v1776284079/devicon_google_ojgeln.png" alt="" />
-  <span className="text-sm">CONTINUE WITH GOOGLE</span>
-</button>
+        {/* GOOGLE BUTTON */}
+        <button
+          type="submit"
+          className="w-full h-[44px] flex items-center justify-center gap-[10px] lg:gap-[30px] px-3 py-2 bg-[#CECECE] text-black font-bold rounded-lg "
+        >
+          {/* Google "G" Logo SVG  */}
+          <img
+            src="https://res.cloudinary.com/dqtyrjpeh/image/upload/q_auto/f_auto/v1776284079/devicon_google_ojgeln.png"
+            alt=""
+          />
+          <span className="text-sm">CONTINUE WITH GOOGLE</span>
+        </button>
 
-        <p className="font-bold text-[16px] leading-[16px] tracking-[0.004em] text-[#FF9429] text-center">DON’T HAVE A SKILLZONET ACCOUNT?</p>
+        <p className="font-bold text-[16px] leading-[16px] tracking-[0.004em] text-[#FF9429] text-center">
+          DON’T HAVE A SKILLZONET ACCOUNT?
+        </p>
         <Link
           to="/user-onboarding"
-          className="w-full h-[44px] flex items-center justify-center rounded-lg bg-textColor text-white font-semibold transition hover:bg-[#111827]">
+          className="w-full h-[44px] flex items-center justify-center rounded-lg bg-textColor text-white font-semibold transition hover:bg-[#111827]"
+        >
           SIGN UP
-          </Link>
+        </Link>
       </form>
     </div>
   );

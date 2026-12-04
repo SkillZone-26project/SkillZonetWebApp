@@ -43,12 +43,15 @@ const ArtisanContract = () => {
         }
 
         const response = await axios.get(
-          `${API_BASE_URL}/api/job/contracts/getcontractDetails/${contractId}`,
+          `${API_BASE_URL}/api/job/contracts/getContractDetails`,
           {
+            params: {
+              contractId,
+            },
             headers: {
               Authorization: `Bearer ${token}`,
             },
-          }
+          },
         );
 
         const responseData = response.data;
