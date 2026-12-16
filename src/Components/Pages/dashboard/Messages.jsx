@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useLocation } from "react-router-dom";
 import axios from "axios";
 import { io } from "socket.io-client"; // npm install socket.io-client
 import { LuPhone, LuVideo, LuEllipsisVertical, LuCheck, LuCheckCheck } from "react-icons/lu";
@@ -77,9 +77,8 @@ const formatMessageDate = (dateValue) => {
 };
 
 const Messages = () => {
-  const { artisanId } = useParams();
-
-  const recipientId = artisanId;
+  const { artisanId, clientId } = useParams();
+  const location = useLocation();
   // --- STATE MANAGEMENT ---
   const [conversations, setConversations] = useState([]);
   const [activeChat, setActiveChat] = useState(null);
@@ -90,6 +89,7 @@ const Messages = () => {
   const socketRef = useRef(null);
   const activeChatRef = useRef(null);
   activeChatRef.current = activeChat;
+  const autoOpenedRecipientRef = useRef(null);
 
   const getUserFromToken = () => {
     const token = localStorage.getItem("token");
@@ -118,6 +118,11 @@ const Messages = () => {
   ) // Safe automatic fallback detection
     .toUpperCase();
   console.log("DECODED TOKEN PAYLOAD:", currentUser);
+
+  const recipientId =
+  location.state?.recipientId ||
+  (currentUserRole === "USER" ? artisanId : clientId) ||
+  null;
 
   // Helper to extract authorization headers
   const getAuthHeaders = () => {
@@ -459,7 +464,28 @@ const Messages = () => {
     await markAsRead(chat.id);
     await fetchConversations();
   };
+useEffect(() => {
+  if (!recipientId || conversations.length === 0) return;
 
+  if (autoOpenedRecipientRef.current === recipientId) return;
+
+  const existingChat = conversations.find((chat) => {
+    if (currentUserRole === "USER") {
+      return chat.artisanId === recipientId;
+    }
+
+    if (currentUserRole === "ARTISAN") {
+      return chat.userId === recipientId;
+    }
+
+    return false;
+  });
+
+  if (existingChat) {
+    autoOpenedRecipientRef.current = recipientId;
+    handleSelectConversation(existingChat);
+  }
+}, [recipientId, conversations, currentUserRole]);
   // POST action for messages
   const handleSendMessage = async (e) => {
     e.preventDefault();
@@ -584,7 +610,7 @@ const Messages = () => {
 
       {/* RIGHT SIDE - Chat Workspace Window */}
       <div className="flex-1 flex flex-col border rounded-[10px] bg-white py-10">
-        {activeChat || artisanId ? (
+        {activeChat || recipientId ? (
           <>
             {/* Header */}
             <div className="h-[70px] border-b flex items-center justify-between px-6">

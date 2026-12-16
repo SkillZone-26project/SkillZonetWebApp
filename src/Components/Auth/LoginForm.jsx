@@ -33,7 +33,7 @@ const LoginForm = () => {
         headers: {
           "Content-Type": "application/json",
         },
-      }
+      },
     );
 
     console.log("ARTISAN LOGIN RESPONSE:", response.data);
@@ -116,15 +116,19 @@ const LoginForm = () => {
       navigate("/dashboard");
     }
   } catch (error) {
-    console.error(
-      "Login failed:",
-      error.response?.data || error.message
-    );
+    console.error("Login failed:", error.response?.data || error.message);
 
-    alert(
-      error.response?.data?.message ||
-        "Login failed. Please try again."
-    );
+    // ADD THIS: distinguish server responses from dropped/network connections
+    if (error.response) {
+      alert(
+        error.response.data?.message ||
+          "Invalid email or password. Please try again.",
+      );
+    } else {
+      alert(
+        "Cannot reach the server (connection closed). The backend may be starting up or offline—please wait a moment and try again.",
+      );
+    }
   }
 };
 
@@ -185,43 +189,44 @@ const LoginForm = () => {
           )}
         </div>
 
-        {/* PASSWORD */}
-        <div className="relative">
-  <input
-    type={showPassword ? "text" : "password"}
-    placeholder="Password"
-    className={`w-full h-[56px] px-4 pr-12 rounded-lg bg-[#E9E8E8] outline-none ${
-      errors.password ? "border border-red-500" : ""
-    }`}
-    {...register("password", {
-      required: "Password is required",
-      minLength: {
-        value: 8,
-        message: "Password must be at least 8 characters",
-      },
-      pattern: {
-        value:
-          /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])/,
-        message:
-          "Must include uppercase, lowercase, number & special character",
-      },
-    })}
-  />
+{/* PASSWORD */}
+        <div>
+          <div className="relative">
+            <input
+              type={showPassword ? "text" : "password"}
+              placeholder="Password"
+              className={`w-full h-[56px] px-4 pr-12 rounded-lg bg-[#E9E8E8] outline-none ${
+                errors.password ? "border border-red-500" : ""
+              }`}
+              {...register("password", {
+                required: "Password is required",
+                minLength: {
+                  value: 8,
+                  message: "Password must be at least 8 characters",
+                },
+                pattern: {
+                  value: /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])/,
+                  message:
+                    "Must include uppercase, lowercase, number & special character",
+                },
+              })}
+            />
 
-  <button
-    type="button"
-    onClick={() => setShowPassword(!showPassword)}
-    className="absolute inset-y-0 right-3 flex items-center text-gray-500"
-  >
-    {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-  </button>
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center justify-center text-gray-500"
+            >
+              {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+            </button>
+          </div>
 
-  {errors.password && (
-    <p className="text-red-500 text-sm mt-1">
-      {errors.password.message}
-    </p>
-  )}
-</div>
+          {errors.password && (
+            <p className="text-red-500 text-sm mt-1">
+              {errors.password.message}
+            </p>
+          )}
+        </div>
 
         {/* FORGOT PASSWORD */}
         <Link 
@@ -266,7 +271,7 @@ const LoginForm = () => {
 
           {/* GOOGLE BUTTON */}
         <button 
-        type="submit"
+        type="button"
         className="w-full h-[44px] flex items-center justify-center gap-[10px] lg:gap-[30px] px-3 py-2 bg-[#CECECE] text-black font-bold rounded-lg ">
    {/* Google "G" Logo SVG  */}
   <img src="https://res.cloudinary.com/dqtyrjpeh/image/upload/q_auto/f_auto/v1776284079/devicon_google_ojgeln.png" alt="" />

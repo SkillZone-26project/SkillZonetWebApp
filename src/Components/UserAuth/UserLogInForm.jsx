@@ -33,7 +33,7 @@ const UserLoginForm = () => {
         headers: {
           "Content-Type": "application/json",
         },
-      }
+      },
     );
 
     if (response.status === 200) {
@@ -45,13 +45,20 @@ const UserLoginForm = () => {
 
       navigate("/user"); // ✅ keep this
     }
-
   } catch (error) {
     console.error("Login failed:", error.response?.data || error.message);
 
-    alert(
-      error.response?.data?.message || "Login failed. Please try again."
-    );
+    // ADD THIS: distinguish server responses from dropped/network connections
+    if (error.response) {
+      alert(
+        error.response.data?.message ||
+          "Invalid email or password. Please try again.",
+      );
+    } else {
+      alert(
+        "Cannot reach the server (connection closed). The backend may be starting up or offline—please wait a moment and try again.",
+      );
+    }
   }
 };
 
@@ -186,7 +193,7 @@ const UserLoginForm = () => {
 
         {/* GOOGLE BUTTON */}
         <button
-          type="submit"
+          type="button"
           className="w-full h-[44px] flex items-center justify-center gap-[10px] lg:gap-[30px] px-3 py-2 bg-[#CECECE] text-black font-bold rounded-lg "
         >
           {/* Google "G" Logo SVG  */}

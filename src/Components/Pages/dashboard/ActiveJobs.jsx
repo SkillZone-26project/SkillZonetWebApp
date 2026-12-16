@@ -7,6 +7,7 @@ import {
 } from "react-icons/lu";
 import { IoCallOutline } from "react-icons/io5";
 import axios from "axios";
+import { useNavigate } from "react-router-dom";
 
 const API_BASE_URL = "https://skillzonet-backend-auth-v1.onrender.com";
 
@@ -15,6 +16,7 @@ const ActiveJobs = () => {
   const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const navigate = useNavigate();
 
   useEffect(() => {
     const fetchActiveJobs = async () => {
@@ -138,6 +140,8 @@ const ActiveJobs = () => {
           <div>
             {jobs.map((job) => {
               const isAssigned = job.status === "ASSIGNED";
+              console.log("FULL JOB DATA:", job);
+              console.log("CLIENT DATA:", job.user);
 
               return (
                 <div
@@ -221,7 +225,16 @@ const ActiveJobs = () => {
                         <p>Call</p>
                       </button>
 
-                      <button className="text-[13px] sm:text-[14px] font-medium flex items-center justify-center rounded-[8px] gap-2 h-[40px] w-full sm:w-[111px] border">
+                      <button
+                        onClick={() =>
+                          navigate("/dashboard/messages", {
+                            state: {
+                              recipientId: job.user.id,
+                            },
+                          })
+                        }
+                        className="text-[13px] sm:text-[14px] font-medium flex items-center justify-center rounded-[8px] gap-2 h-[40px] w-full sm:w-[111px] border"
+                      >
                         <LuMessageCircle />
                         <p>Message</p>
                       </button>
